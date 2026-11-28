@@ -55,7 +55,7 @@ if anak != "Semua":
 st.sidebar.caption(f"{len(f):,} dari {len(df):,} pelanggan sesuai filter.")
 
 st.title("Dashboard Customer Personality")
-st.caption("PT Santapan Nusantara Retail (fiktif) · data pelanggan, belanja 2 tahun terakhir, dan respons kampanye")
+st.caption("PT Santapan Nusantara Retail · data pelanggan, belanja 2 tahun terakhir, dan respons kampanye")
 
 if f.empty:
     st.warning("Tidak ada pelanggan untuk kombinasi filter ini.")
