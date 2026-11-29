@@ -70,10 +70,56 @@ k[3].metric("Respons kampanye terakhir", f"{f['Response'].mean():.1%}")
 k[4].metric("Pernah terima kampanye 1-5", f"{f['AcceptedAny'].mean():.1%}")
 k[5].metric("Rata-rata kunjungan web per bulan", f"{f['NumWebVisitsMonth'].mean():.1f}")
 
-tab1, tab2, tab3, tab4, tab5 = st.tabs(["People & Product", "Promotion", "Place", "Korelasi", "Insight & Catatan"])
+tab0, tab1, tab2, tab3, tab4, tab5 = st.tabs(["P1 People: Profil Belanja", "P2 Product & Segmen", "P3 Promotion",
+                                               "P4 Place", "Korelasi", "Insight & Catatan"])
 
-# ---------------- People & Product ----------------
+
+def median_belanja(kolom, label):
+    """Median total belanja dan jumlah pelanggan per kelompok (untuk pertanyaan 1)."""
+    d = f.dropna(subset=[kolom])
+    kunci = d[kolom].astype("Int64").astype(str) + " anak" if kolom == "Children" else d[kolom].astype(str)
+    return d.groupby(kunci)["MntTotal"].agg(Median="median", Pelanggan="size").rename_axis(label).reset_index()
+
+
+# ---------------- P1 People: profil pelanggan dengan belanja terbesar ----------------
+with tab0:
+    st.markdown("**Pertanyaan 1 (People):** bagaimana median total belanja 2 tahun terakhir berbeda menurut "
+                "kuartil pendapatan, jumlah anak di rumah, dan kelompok umur?")
+    p1 = [("Income_Quartile", "Kuartil pendapatan"), ("Children", "Jumlah anak"), ("Age_Group", "Kelompok umur")]
+    hasil = {label: median_belanja(kolom, label) for kolom, label in p1}
+    angka = {"Kuartil pendapatan": "Income", "Jumlah anak": "Children", "Kelompok umur": "Age"}
+    rho = {label: f[[kol, "MntTotal"]].astype(float).corr(method="spearman").iloc[0, 1] for label, kol in angka.items()}
+
+    top = {label: t.loc[t["Median"].idxmax()] for label, t in hasil.items()}
+    st.info(
+        f"**Jawaban:** median belanja tertinggi ada pada kuartil pendapatan **{top['Kuartil pendapatan'].iloc[0]}** "
+        f"({top['Kuartil pendapatan']['Median']:,.0f}), rumah tangga dengan **{top['Jumlah anak'].iloc[0]}** "
+        f"({top['Jumlah anak']['Median']:,.0f}), dan kelompok umur **{top['Kelompok umur'].iloc[0]}** "
+        f"({top['Kelompok umur']['Median']:,.0f}). Korelasi Spearman dengan total belanja: pendapatan "
+        f"{rho['Kuartil pendapatan']:.2f}, jumlah anak {rho['Jumlah anak']:.2f}, umur {rho['Kelompok umur']:.2f}. "
+        "Jadi penentu utama belanja adalah pendapatan dan jumlah anak; pengaruh umur lemah.")
+
+    cols = st.columns(3)
+    for (kolom, label), c, kode in zip(p1, cols, "abc"):
+        fig = px.bar(hasil[label], x=label, y="Median", text_auto=",.0f", hover_data={"Pelanggan": True},
+                     color_discrete_sequence=[BIRU[1]], labels={"Median": "Median belanja 2 tahun"},
+                     title=f"P1{kode}. Median belanja per {label.lower()}")
+        c.plotly_chart(fig, width="stretch")
+
+    s = f.dropna(subset=["Is_Parent"]).assign(Anak=lambda x: x["Is_Parent"].map({0: "Tanpa anak", 1: "Punya anak"}))
+    s = s.groupby(["Income_Quartile", "Anak"], observed=True)["MntTotal"].median().reset_index()
+    fig = px.bar(s, x="Income_Quartile", y="MntTotal", color="Anak", barmode="group", text_auto=",.0f",
+                 color_discrete_map={"Tanpa anak": BIRU[0], "Punya anak": BIRU[3]},
+                 labels={"Income_Quartile": "Kuartil pendapatan", "MntTotal": "Median belanja 2 tahun"},
+                 title="P1d. Median belanja tanpa vs punya anak di dalam kuartil pendapatan yang sama")
+    st.plotly_chart(fig, width="stretch")
+    st.caption("Grafik P1d mengendalikan pendapatan (stratifikasi): perbandingan anak dilakukan di dalam kuartil "
+               "pendapatan yang sama. Selisih yang tetap ada menunjukkan pengaruh anak bukan sekadar karena pendapatan.")
+
+# ---------------- P2 Product & Segmen ----------------
 with tab1:
+    st.markdown("**Pertanyaan 2 (Product):** berapa porsi nilai belanja tiap kategori produk pada masing-masing "
+                "segmen? Lihat grafik 2.")
     c1, c2 = st.columns(2)
     fig = px.scatter(f, x="Income", y="MntTotal", color="Segment", color_discrete_map=WARNA, opacity=0.6,
                      category_orders={"Segment": URUT_SEGMEN},
@@ -99,8 +145,10 @@ with tab1:
     st.subheader("Profil segmen")
     st.dataframe(ringkas.round(1), width="stretch")
 
-# ---------------- Promotion ----------------
+# ---------------- P3 Promotion ----------------
 with tab2:
+    st.markdown("**Pertanyaan 3 (Promotion):** berapa tingkat respons per segmen dan menurut jumlah kampanye "
+                "sebelumnya, dan apakah selisih belanja responden tetap ada setelah pendapatan dikendalikan?")
     c1, c2 = st.columns(2)
     r = f.groupby("Segment", observed=True)["Response"].mean().mul(100).reset_index()
     fig = px.bar(r, x="Segment", y="Response", color="Segment", color_discrete_map=WARNA, text_auto=".1f",
@@ -124,8 +172,10 @@ with tab2:
     st.caption("Selisih tetap ada di tiap kuartil, tetapi data tidak punya kelompok kontrol, "
                "jadi ini belum membuktikan bahwa promosi menyebabkan pembelian.")
 
-# ---------------- Place ----------------
+# ---------------- P4 Place ----------------
 with tab3:
+    st.markdown("**Pertanyaan 4 (Place):** kanal pembelian mana yang paling erat dengan total belanja, dan "
+                "bagaimana hubungan kunjungan situs web dengan pembelian?")
     c1, c2 = st.columns(2)
     kanal = f.groupby("Segment", observed=True)[list(KANAL)].mean().rename(columns=KANAL).reset_index() \
         .melt(id_vars="Segment", var_name="Kanal", value_name="Rata-rata pembelian")
@@ -165,8 +215,10 @@ with tab4:
 with tab5:
     st.markdown("""
 **Insight utama (seluruh data)**
-1. **Pendapatan paling menentukan nilai belanja** (korelasi sekitar 0,85). Keluarga dengan anak belanja lebih kecil
-   di setiap tingkat pendapatan. Faktor pengganggu yang mungkin: umur dan tahap hidup.
+1. **Pendapatan paling menentukan nilai belanja** (korelasi sekitar 0,85; median belanja naik dari sekitar 50 di
+   kuartil terendah ke sekitar 1.370 di kuartil tertinggi). Keluarga dengan anak belanja lebih kecil di setiap tingkat
+   pendapatan (korelasi jumlah anak sekitar −0,48). Umur hanya berhubungan lemah (sekitar 0,16). Jadi profil dengan
+   belanja terbesar adalah pendapatan tinggi dan tanpa anak (tab P1).
 2. **Riwayat menerima kampanye adalah penanda respons terkuat** (sekitar 8% bila belum pernah, di atas 50% bila
    pernah menerima 2 kampanye atau lebih). Pendapatan ikut memengaruhi, dan tanpa kelompok kontrol belum bisa
    disimpulkan bahwa promosi menaikkan pembelian.
