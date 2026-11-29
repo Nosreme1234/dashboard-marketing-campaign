@@ -129,9 +129,16 @@ with tab1:
     fig.update_layout(legend=dict(orientation="h", y=-0.25))
     c1.plotly_chart(fig, width="stretch")
 
-    porsi = f.groupby("Segment", observed=True)[list(MNT)].sum()
-    porsi = porsi.div(porsi.sum(axis=1), axis=0).mul(100).rename(columns=MNT).reset_index() \
-        .melt(id_vars="Segment", var_name="Kategori", value_name="Porsi (%)")
+    lebar = f.groupby("Segment", observed=True)[list(MNT)].sum()
+    lebar = lebar.div(lebar.sum(axis=1), axis=0).mul(100).rename(columns=MNT)
+    total = f[list(MNT)].sum().rename(MNT)
+    total = total / total.sum() * 100
+    kode = lambda s: str(s).split(" ")[0]
+    st.info(f"**Jawaban:** dari seluruh belanja, wine {total['Wine']:.1f}% dan daging {total['Daging']:.1f}%. "
+            f"Porsi daging tertinggi di {kode(lebar['Daging'].idxmax())} ({lebar['Daging'].max():.0f}%), wine tertinggi "
+            f"di {kode(lebar['Wine'].idxmax())} ({lebar['Wine'].max():.0f}%), dan Gold tertinggi di "
+            f"{kode(lebar['Gold'].idxmax())} ({lebar['Gold'].max():.0f}%). Angka lengkap ada di grafik 2.")
+    porsi = lebar.reset_index().melt(id_vars="Segment", var_name="Kategori", value_name="Porsi (%)")
     fig = px.bar(porsi, x="Porsi (%)", y="Segment", color="Kategori", orientation="h", text_auto=".0f",
                  color_discrete_map=WARNA_PRODUK,
                  title="2. Porsi belanja per kategori produk tiap segmen")
@@ -149,8 +156,17 @@ with tab1:
 with tab2:
     st.markdown("**Pertanyaan 3 (Promotion):** berapa tingkat respons per segmen dan menurut jumlah kampanye "
                 "sebelumnya, dan apakah selisih belanja responden tetap ada setelah pendapatan dikendalikan?")
+    rs = f.groupby("Segment", observed=True)["Response"].mean().mul(100)
+    rk = f.dropna(subset=["TotalAcceptedCmp"]).groupby("TotalAcceptedCmp")["Response"].mean().mul(100)
+    tq = f.pivot_table(index="Income_Quartile", columns="Response", values="MntTotal", aggfunc="median")
+    lebih = int((tq.get(1) > tq.get(0)).sum()) if {0, 1} <= set(tq.columns) else 0
+    st.info(f"**Jawaban:** respons tertinggi di {str(rs.idxmax()).split(' ')[0]} ({rs.max():.1f}%) dan terendah di "
+            f"{str(rs.idxmin()).split(' ')[0]} ({rs.min():.1f}%). Respons naik dari {rk.iloc[0]:.1f}% pada pelanggan yang "
+            f"belum pernah menerima kampanye menjadi {rk.max():.1f}% (grafik 4). Di {lebih} dari {len(tq)} kuartil "
+            "pendapatan, pelanggan yang merespons belanja lebih besar (tabel di bawah), jadi selisihnya tetap ada setelah "
+            "pendapatan dikendalikan, tetapi belum membuktikan sebab-akibat.")
     c1, c2 = st.columns(2)
-    r = f.groupby("Segment", observed=True)["Response"].mean().mul(100).reset_index()
+    r = rs.reset_index()
     fig = px.bar(r, x="Segment", y="Response", color="Segment", color_discrete_map=WARNA, text_auto=".1f",
                  title="3. Tingkat respons kampanye terakhir per segmen (%)")
     fig.add_hline(y=df["Response"].mean() * 100, line_dash="dot", annotation_text="rata-rata semua pelanggan")
@@ -176,6 +192,19 @@ with tab2:
 with tab3:
     st.markdown("**Pertanyaan 4 (Place):** kanal pembelian mana yang paling erat dengan total belanja, dan "
                 "bagaimana hubungan kunjungan situs web dengan pembelian?")
+    rho_k = pd.Series({nama: f[[kol, "MntTotal"]].astype(float).corr(method="spearman").iloc[0, 1]
+                       for kol, nama in {**KANAL, "NumWebVisitsMonth": "Kunjungan web"}.items()})
+    dalam = [g[["NumWebVisitsMonth", "MntTotal"]].astype(float).corr(method="spearman").iloc[0, 1]
+             for _, g in f.groupby("Income_Quartile", observed=True) if len(g) > 2]
+    st.info(f"**Jawaban:** kanal yang paling erat dengan total belanja adalah "
+            f"{rho_k.drop('Kunjungan web').idxmax().lower()} (korelasi {rho_k.drop('Kunjungan web').max():.2f}). "
+            f"Kunjungan web berkorelasi {rho_k['Kunjungan web']:.2f} dengan belanja secara keseluruhan, tetapi di dalam "
+            f"kuartil pendapatan yang sama justru {min(dalam):+.2f} sampai {max(dalam):+.2f}: hubungan negatifnya datang dari "
+            "pendapatan, bukan dari kunjungan web (grafik 6).")
+    fig = px.bar(rho_k.round(2).rename_axis("Kanal").reset_index(name="Korelasi"), x="Kanal", y="Korelasi",
+                 text_auto=".2f", color_discrete_sequence=[BIRU[1]],
+                 title="P4a. Korelasi Spearman tiap kanal dan kunjungan web dengan total belanja")
+    st.plotly_chart(fig, width="stretch")
     c1, c2 = st.columns(2)
     kanal = f.groupby("Segment", observed=True)[list(KANAL)].mean().rename(columns=KANAL).reset_index() \
         .melt(id_vars="Segment", var_name="Kanal", value_name="Rata-rata pembelian")
