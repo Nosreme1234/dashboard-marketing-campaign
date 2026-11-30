@@ -90,6 +90,18 @@ with tab0:
     angka = {"Kuartil pendapatan": "Income", "Jumlah anak": "Children", "Kelompok umur": "Age"}
     rho = {label: f[[kol, "MntTotal"]].astype(float).corr(method="spearman").iloc[0, 1] for label, kol in angka.items()}
 
+    # Pelengkap profil: pendidikan dan status pernikahan ("Tidak Diketahui" hanya 4 pelanggan, tidak ditampilkan)
+    pelengkap = [("Edu_Level", "Pendidikan", ["Dasar", "Sarjana", "Pascasarjana"]),
+                 ("Living_With", "Status pernikahan", ["Berpasangan", "Sendiri"])]
+    tambahan = {}
+    for kolom, label, urut in pelengkap:
+        t = median_belanja(kolom, label)
+        tambahan[label] = t[t[label].isin(urut)]
+
+    def rentang(label):
+        t = tambahan[label].set_index(label)["Median"]
+        return f"{t.idxmin()} {t.min():,.0f} sampai {t.idxmax()} {t.max():,.0f}" if len(t) else "tidak ada data"
+
     top = {label: t.loc[t["Median"].idxmax()] for label, t in hasil.items()}
     st.info(
         f"**Jawaban:** median belanja tertinggi ada pada kuartil pendapatan **{top['Kuartil pendapatan'].iloc[0]}** "
@@ -97,7 +109,9 @@ with tab0:
         f"({top['Jumlah anak']['Median']:,.0f}), dan kelompok umur **{top['Kelompok umur'].iloc[0]}** "
         f"({top['Kelompok umur']['Median']:,.0f}). Korelasi Spearman dengan total belanja: pendapatan "
         f"{rho['Kuartil pendapatan']:.2f}, jumlah anak {rho['Jumlah anak']:.2f}, umur {rho['Kelompok umur']:.2f}. "
-        "Jadi penentu utama belanja adalah pendapatan dan jumlah anak; pengaruh umur lemah.")
+        "Jadi penentu utama belanja adalah pendapatan dan jumlah anak; pengaruh umur lemah. "
+        f"Pelengkap (P1e, P1f): median menurut pendidikan {rentang('Pendidikan')}; "
+        f"menurut status pernikahan {rentang('Status pernikahan')}.")
 
     cols = st.columns(3)
     for (kolom, label), c, kode in zip(p1, cols, "abc"):
@@ -113,6 +127,13 @@ with tab0:
                  labels={"Income_Quartile": "Kuartil pendapatan", "MntTotal": "Median belanja 2 tahun"},
                  title="P1d. Median belanja tanpa vs punya anak di dalam kuartil pendapatan yang sama")
     st.plotly_chart(fig, width="stretch")
+
+    for (kolom, label, urut), c, kode in zip(pelengkap, st.columns(2), "ef"):
+        fig = px.bar(tambahan[label], x=label, y="Median", text_auto=",.0f", hover_data={"Pelanggan": True},
+                     category_orders={label: urut}, color_discrete_sequence=[BIRU[2]],
+                     labels={"Median": "Median belanja 2 tahun"},
+                     title=f"P1{kode}. Median belanja per {label.lower()}")
+        c.plotly_chart(fig, width="stretch")
 
 # ---------------- P2 Product & Segmen ----------------
 with tab1:
