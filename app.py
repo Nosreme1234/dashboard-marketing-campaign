@@ -90,17 +90,17 @@ with tab0:
     angka = {"Kuartil pendapatan": "Income", "Jumlah anak": "Children", "Kelompok umur": "Age"}
     rho = {label: f[[kol, "MntTotal"]].astype(float).corr(method="spearman").iloc[0, 1] for label, kol in angka.items()}
 
-    # Pelengkap profil: pendidikan dan status pernikahan ("Tidak Diketahui" hanya 4 pelanggan, tidak ditampilkan)
+    # Pendidikan dan status pernikahan sebagai pelengkap; status "Tidak Diketahui" (4 orang) tidak ditampilkan
     pelengkap = [("Edu_Level", "Pendidikan", ["Dasar", "Sarjana", "Pascasarjana"]),
                  ("Living_With", "Status pernikahan", ["Berpasangan", "Sendiri"])]
     tambahan = {}
     for kolom, label, urut in pelengkap:
         t = median_belanja(kolom, label)
-        tambahan[label] = t[t[label].isin(urut)]
+        tambahan[label] = t[t[label].isin(urut)].sort_values(label, key=lambda s: s.map(urut.index))
 
-    def rentang(label):
-        t = tambahan[label].set_index(label)["Median"]
-        return f"{t.idxmin()} {t.min():,.0f} sampai {t.idxmax()} {t.max():,.0f}" if len(t) else "tidak ada data"
+    def daftar(label):
+        t = tambahan[label]
+        return ", ".join(f"{k} ({v:,.0f})" for k, v in zip(t[label], t["Median"])) or "tidak ada data"
 
     top = {label: t.loc[t["Median"].idxmax()] for label, t in hasil.items()}
     st.info(
@@ -110,8 +110,8 @@ with tab0:
         f"({top['Kelompok umur']['Median']:,.0f}). Korelasi Spearman dengan total belanja: pendapatan "
         f"{rho['Kuartil pendapatan']:.2f}, jumlah anak {rho['Jumlah anak']:.2f}, umur {rho['Kelompok umur']:.2f}. "
         "Jadi penentu utama belanja adalah pendapatan dan jumlah anak; pengaruh umur lemah. "
-        f"Pelengkap (P1e, P1f): median menurut pendidikan {rentang('Pendidikan')}; "
-        f"menurut status pernikahan {rentang('Status pernikahan')}.")
+        f"Sebagai pelengkap (P1e, P1f), median menurut pendidikan: {daftar('Pendidikan')}; "
+        f"menurut status pernikahan: {daftar('Status pernikahan')}.")
 
     cols = st.columns(3)
     for (kolom, label), c, kode in zip(p1, cols, "abc"):
