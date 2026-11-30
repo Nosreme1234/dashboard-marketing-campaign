@@ -113,8 +113,6 @@ with tab0:
                  labels={"Income_Quartile": "Kuartil pendapatan", "MntTotal": "Median belanja 2 tahun"},
                  title="P1d. Median belanja tanpa vs punya anak di dalam kuartil pendapatan yang sama")
     st.plotly_chart(fig, width="stretch")
-    st.caption("Grafik P1d mengendalikan pendapatan (stratifikasi): perbandingan anak dilakukan di dalam kuartil "
-               "pendapatan yang sama. Selisih yang tetap ada menunjukkan pengaruh anak bukan sekadar karena pendapatan.")
 
 # ---------------- P2 Product & Segmen ----------------
 with tab1:
@@ -185,8 +183,6 @@ with tab2:
     t = f.pivot_table(index="Income_Quartile", columns="Response", values="MntTotal", aggfunc="median")
     t = t.rename(columns={0: "Median belanja: tidak merespons", 1: "Median belanja: merespons"})
     st.dataframe(t.round(0), width="stretch")
-    st.caption("Selisih tetap ada di tiap kuartil, tetapi data tidak punya kelompok kontrol, "
-               "jadi ini belum membuktikan bahwa promosi menyebabkan pembelian.")
 
 # ---------------- P4 Place ----------------
 with tab3:
@@ -223,8 +219,6 @@ with tab3:
                   title="6. Kunjungan web vs belanja, dipisah per kuartil pendapatan")
     c2.plotly_chart(fig, width="stretch")
 
-    st.caption("Grafik 6: secara keseluruhan pelanggan yang sering berkunjung ke web belanjanya lebih kecil. "
-               "Setelah dipisah per kuartil pendapatan, pola itu hampir hilang: perbedaan utamanya datang dari pendapatan.")
 
 # ---------------- Korelasi ----------------
 with tab4:
@@ -238,7 +232,6 @@ with tab4:
                     title="7. Korelasi Spearman People, Product, Promotion, Place (mengikuti filter)")
     fig.update_layout(height=620)
     st.plotly_chart(fig, width="stretch")
-    st.caption("Korelasi menunjukkan hubungan, bukan sebab-akibat.")
 
 # ---------------- Insight ----------------
 with tab5:
@@ -266,4 +259,3 @@ with tab5:
 - Segmen berasal dari K-Means (k = 4) dan bisa berubah bila fitur atau k diganti.
 """)
 
-st.caption("Sumber: marketing_campaign_peserta.csv, dibersihkan dan disegmentasi di notebook analisis.")
